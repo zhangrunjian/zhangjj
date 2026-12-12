@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>刷题</title>
+<meta name="claude:search" content="一个选择题刷题网页：粘贴题目或导入 Word 文件，随机打乱题目顺序，逐题选择答案并立刻判对错，显示解析，支持多选题，做完后只重做答错的题。有浅色和深色两种外观。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF1F6;--card:#fff;--ink:#17203A;--mute:#5B6479;--line:#CBD3E1;--mark:#FFE45C;--ok:#1E7F52;--no:#B8392B;--btn:#17203A;--btnink:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151C;--card:#1B2030;--ink:#E8EBF3;--mute:#9AA3B8;--line:#2D3550;--mark:#5E5210;--ok:#4CC38A;--no:#F07A6A;--btn:#E8EBF3;--btnink:#12151C}}
+:root[data-theme="dark"]{--bg:#12151C;--card:#1B2030;--ink:#E8EBF3;--mute:#9AA3B8;--line:#2D3550;--mark:#5E5210;--ok:#4CC38A;--no:#F07A6A;--btn:#E8EBF3;--btnink:#12151C}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:28px 20px 56px}
+h1{font-size:30px;line-height:1.3;margin:0 0 6px;font-weight:600}
+p{margin:0}
+.mute{color:var(--mute);font-size:14px}
+textarea{display:block;width:100%;min-height:240px;margin:18px 0 8px;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;line-height:1.7;resize:vertical}
+button{font:inherit;cursor:pointer;border-radius:8px;padding:11px 20px;border:1px solid var(--line);background:transparent;color:var(--ink)}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.primary{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.err{color:var(--no);font-size:14px;margin-top:10px;min-height:1.4em}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.bar{height:4px;background:var(--line);border-radius:2px;margin:10px 0 22px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .25s}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px 22px}
+.q{font-family:"Noto Serif SC","Songti SC","Source Han Serif SC",serif;font-weight:600;font-size:21px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
+.q span{background-image:linear-gradient(transparent 58%,var(--mark) 58%);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.opt{display:flex;gap:12px;width:100%;text-align:left;padding:12px 14px;margin-top:10px;border:1.5px solid var(--line);background:var(--card);border-radius:8px;line-height:1.6}
+.opt b{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:500}
+.opt span{overflow-wrap:anywhere}
+.opt.on{border-color:var(--ink)}
+.opt.right{border-color:var(--ok);border-width:2px}
+.opt.wrong{border-color:var(--no);border-width:2px}
+.opt.right b{background:var(--ok);border-color:var(--ok);color:var(--btnink)}
+.opt.wrong b{background:var(--no);border-color:var(--no);color:var(--btnink)}
+.locked .opt{cursor:default}
+.ans{margin-top:16px;padding:14px 16px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.ans p+p{margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.go{width:100%;margin-top:14px}
+.big{font-size:20px;margin:8px 0 18px}
+label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin-top:12px}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<section id="setup">
+  <h1>刷题</h1>
+  <p class="mute">粘贴选择题，或导入 Word 文件，再随机打乱。</p>
+  <textarea id="ta" aria-label="题目" placeholder="1. 水的化学式是？&#10;A. CO₂&#10;B. H₂O&#10;C. O₂&#10;D. NaCl&#10;答案：B&#10;解析：可选"></textarea>
+  <p class="mute">格式：题干一行，选项以 A. B. C. D. 开头，再写一行“答案：B”，可再加一行“解析：…”。多选题答案写成 AC。题与题之间空一行或加编号都可以。</p>
+  <label class="chk"><input type="checkbox" id="shufOpt"> 同时打乱每题的选项顺序</label>
+  <div class="row">
+    <button class="primary" id="goRand">随机开始</button>
+    <button id="goSeq">按顺序开始</button>
+    <button id="imp">导入 Word（.docx）</button>
+    <button id="demo">载入示例</button>
+  </div>
+  <input type="file" id="file" accept=".docx" hidden>
+  <p class="mute" id="count" style="margin-top:12px">识别 0 题</p>
+  <p class="err" id="err" role="alert"></p>
+</section>
+
+<section id="quiz" hidden>
+  <div class="top"><span id="pg" class="mute"></span><button id="exit">退出</button></div>
+  <div class="bar"><i id="fill"></i></div>
+  <div class="card">
+    <p class="mute" id="tag" hidden>多选题：选出所有正确答案后点“提交答案”</p>
+    <div class="q"><span id="qt"></span></div>
+    <div id="opts"></div>
+    <div class="ans" id="exp" hidden><p class="mute">解析</p><p id="et"></p></div>
+  </div>
+  <button class="primary go" id="submit" hidden>提交答案</button>
+  <button class="primary go" id="next" hidden>下一题</button>
+  <p class="mute" style="margin-top:14px">快捷键：A–D 选择，回车提交或下一题</p>
+</section>
+
+<section id="done" hidden>
+  <h1>这一轮做完了</h1>
+  <p class="big" id="sum"></p>
+  <div class="row">
+    <button class="primary" id="redoWrong">只重做答错的</button>
+    <button id="again">重新随机打乱</button>
+    <button id="back">返回题库</button>
+  </div>
+</section>
+
+</main>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+<script>
+var KEY='quiz-bank-v2',$=function(id){return document.getElementById(id)};
+var bank=[],deck=[],wrong=[],right=0,i=0,sel={},multi=false,graded=false;
+var SAMPLE='1. 下列哪个城市是中国的首都？\nA. 上海\nB. 北京\nC. 广州\nD. 深圳\n答案：B\n解析：北京是中华人民共和国的首都。\n\n2. 下列属于哺乳动物的有？\nA. 鲸\nB. 鲨鱼\nC. 蝙蝠\nD. 企鹅\n答案：AC\n解析：鲸和蝙蝠是哺乳动物，鲨鱼是鱼类，企鹅是鸟类。\n\n3. 水的化学式是？\nA. CO₂\nB. H₂O\nC. O₂\nD. NaCl\n答案：B';
+var NUM=/^\s*\d+\s*[.．、)）]\s*/,OPT=/^\s*[（(]?([A-H])\s*[）)．.、:：]\s*(.*)$/,ANS=/^\s*(?:正确答案|参考答案|答案)\s*[:：]?\s*([A-H](?:[\s,，、]*[A-H])*)\s*(.*)$/,EXP=/^\s*(?:答案解析|解析|解释)\s*[:：]?\s*(.*)$/;
+function load(){try{return localStorage.getItem(KEY)||''}catch(e){return ''}}
+function save(v){try{localStorage.setItem(KEY,v)}catch(e){}}
+function parse(text){
+  var out=[],bad=0,cur=null;
+  function end(){
+    if(!cur)return;
+    var c=cur;cur=null;
+    if(c.ans&&c.opts.length>1&&c.ans.every(function(l){return c.opts.some(function(o){return o.l===l})}))
+      out.push({q:c.stem.trim(),e:c.exp.trim(),o:c.opts.map(function(o){return{t:o.t,ok:c.ans.indexOf(o.l)>-1}})});
+    else bad++;
+  }
+  text.replace(/\r/g,'').split('\n').forEach(function(raw){
+    var s=raw.trim(),m;
+    if(!s){if(cur&&cur.ans)end();return}
+    if(cur&&!cur.ans){
+      if(m=s.match(ANS)){cur.ans=m[1].replace(/[^A-H]/g,'').split('');var x=m[2]&&m[2].match(EXP);if(x)cur.exp=x[1];cur.mode='x';return}
+      if(m=s.match(OPT)){cur.opts.push({l:m[1],t:m[2]});return}
+      if(NUM.test(s))end();
+      else{if(cur.opts.length)cur.opts[cur.opts.length-1].t+=' '+s;else cur.stem+='\n'+s;return}
+    }else if(cur&&cur.ans){
+      if(m=s.match(EXP)){cur.exp=m[1];cur.mode='x';return}
+      if(cur.mode==='x'&&!NUM.test(s)){cur.exp+='\n'+s;return}
+      end();
+    }
+    cur={stem:s.replace(NUM,''),opts:[],ans:null,exp:'',mode:''};
+  });
+  end();
+  return {list:out,bad:bad};
+}
+function shuf(a){a=a.slice();for(var x=a.length-1;x>0;x--){var j=Math.floor(Math.random()*(x+1)),t=a[x];a[x]=a[j];a[j]=t}return a}
+function show(id){['setup','quiz','done'].forEach(function(s){$(s).hidden=s!==id});window.scrollTo(0,0)}
+function stat(){var r=parse($('ta').value);$('count').textContent='识别 '+r.list.length+' 题'+(r.bad?'，另有 '+r.bad+' 段没识别出来（缺选项或答案）':'');return r}
+function begin(list){
+  var so=$('shufOpt').checked;
+  deck=list.map(function(c){return so?{q:c.q,e:c.e,o:shuf(c.o)}:c});
+  i=0;wrong=[];right=0;show('quiz');render();
+}
+function render(){
+  if(i>=deck.length)return finish();
+  var c=deck[i],box=$('opts');
+  multi=c.o.filter(function(o){return o.ok}).length>1;graded=false;sel={};
+  $('pg').textContent='第 '+(i+1)+' / '+deck.length+' 题';
+  $('fill').style.width=(i/deck.length*100)+'%';
+  $('qt').textContent=c.q;
+  $('tag').hidden=!multi;
+  box.className='';box.innerHTML='';
+  c.o.forEach(function(o,k){
+    var b=document.createElement('button'),l=document.createElement('b'),t=document.createElement('span');
+    b.className='opt';l.textContent=String.fromCharCode(65+k);t.textContent=o.t;
+    b.append(l,t);b.onclick=function(){pick(k)};box.append(b);
+  });
+  $('exp').hidden=true;$('submit').hidden=!multi;$('next').hidden=true;
+}
+function pick(k){
+  if(graded)return;
+  if(!multi){sel={};sel[k]=1;return grade()}
+  if(sel[k])delete sel[k];else sel[k]=1;
+  $('opts').children[k].classList.toggle('on',!!sel[k]);
+}
+function grade(){
+  var c=deck[i],all=true,kids=$('opts').children;
+  if(!Object.keys(sel).length)return;
+  graded=true;$('opts').className='locked';
+  c.o.forEach(function(o,k){
+    var ch=!!sel[k],b=kids[k];
+    if(ch!==o.ok)all=false;
+    b.classList.remove('on');
+    if(o.ok){b.classList.add('right');b.firstChild.textContent='✓'}
+    else if(ch){b.classList.add('wrong');b.firstChild.textContent='✗'}
+  });
+  if(all)right++;else wrong.push(c);
+  $('et').textContent=c.e;$('exp').hidden=!c.e;
+  $('submit').hidden=true;
+  $('next').textContent=i+1>=deck.length?'看结果':'下一题';$('next').hidden=false;
+}
+function finish(){
+  show('done');
+  $('sum').textContent='答对 '+right+' 题，答错 '+wrong.length+' 题，共 '+deck.length+' 题。';
+  $('redoWrong').hidden=!wrong.length;
+  $('redoWrong').textContent='只重做答错的（'+wrong.length+' 题）';
+}
+function start(random){
+  var r=stat();
+  if(!r.list.length){$('err').textContent='没有识别出题目。请检查每题是否有选项（A. B. …）和一行“答案：”。';return}
+  $('err').textContent='';save($('ta').value);bank=r.list;
+  begin(random?shuf(bank):bank.slice());
+}
+$('ta').value=load();stat();
+$('ta').addEventListener('input',function(){stat();$('err').textContent=''});
+$('goRand').onclick=function(){start(true)};
+$('goSeq').onclick=function(){start(false)};
+$('demo').onclick=function(){$('ta').value=SAMPLE;stat()};
+$('imp').onclick=function(){$('file').click()};
+$('file').onchange=function(){
+  var f=this.files[0],inp=this;
+  if(!f)return;
+  if(!/\.docx$/i.test(f.name)){$('err').textContent='目前只支持 .docx 文件，请先在 Word 里另存为 .docx。';inp.value='';return}
+  if(!window.mammoth){$('err').textContent='导入组件没有加载出来，请联网后刷新，或直接粘贴文字。';inp.value='';return}
+  var rd=new FileReader();
+  rd.onload=function(){
+    mammoth.extractRawText({arrayBuffer:rd.result}).then(function(res){
+      var t=res.value.replace(/\n{2,}/g,'\n').trim(),old=$('ta').value.trim();
+      $('ta').value=old?old+'\n\n'+t:t;
+      var r=stat();save($('ta').value);
+      $('err').textContent=r.list.length?'':'导入完成，但没有识别出题目。可以在上面的文本框里检查内容格式。';
+      inp.value='';
+    },function(){$('err').textContent='这个文件读不出来，请确认它是 .docx 格式。';inp.value=''});
+  };
+  rd.readAsArrayBuffer(f);
+};
+$('submit').onclick=grade;
+$('next').onclick=function(){i++;render()};
+$('exit').onclick=function(){show('setup')};
+$('redoWrong').onclick=function(){begin(shuf(wrong))};
+$('again').onclick=function(){begin(shuf(bank))};
+$('back').onclick=function(){show('setup')};
+document.addEventListener('keydown',function(e){
+  if($('quiz').hidden||e.target!==document.body)return;
+  if(e.key==='Enter'){e.preventDefault();if(graded)$('next').click();else if(multi)grade()}
+  else if(/^[a-hA-H]$/.test(e.key)){var k=e.key.toUpperCase().charCodeAt(0)-65;if(k<deck[i].o.length)pick(k)}
+});
+</script>
+</body>
+</html>
